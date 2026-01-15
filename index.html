@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pakistani Passport Photo Generator (Final Fix)</title>
+    <style>
+        :root {
+            --primary-color: #007bff; --light-gray: #f0f2f5; --border-color: #dbe1e8;
+            --text-color: #333; --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0; padding: 20px; background-color: var(--light-gray); color: var(--text-color);
+            display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; gap: 30px;
+        }
+        .controls {
+            flex: 0 0 360px; background-color: #ffffff; padding: 25px; border-radius: 12px;
+            box-shadow: var(--shadow); height: fit-content; position: sticky; top: 20px;
+            max-height: 95vh; overflow-y: auto;
+        }
+        .controls h1 {
+            margin-top: 0; margin-bottom: 20px; font-size: 1.3em; color: #333;
+            border-bottom: 2px solid var(--light-gray); padding-bottom: 10px;
+        }
+        .control-group { margin-bottom: 15px; border-bottom: 1px solid #f0f0f0; padding-bottom: 15px; }
+        .control-group label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.95em; }
+        .sub-label { font-weight: normal; font-size: 0.85em; color: #666; margin-bottom: 5px; display: block; }
+        
+        input[type="file"], input[type="number"], select, .slider {
+            width: 100%; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color);
+            background-color: #fff; box-sizing: border-box;
+        }
+        input[type="file"]::file-selector-button {
+            margin-right: 10px; border: none; background: var(--primary-color); padding: 8px 12px;
+            border-radius: 4px; color: #fff; cursor: pointer;
+        }
+        
+        .size-inputs, .grid-inputs { display: flex; gap: 10px; }
+        .input-wrapper { flex: 1; position: relative; }
+        .input-wrapper span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 0.8em; }
+        
+        .slider-group { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .slider { flex: 1; height: 6px; background: #e9ecef; }
+        .slider-value { font-weight: 600; font-size: 0.9em; min-width: 40px; text-align: right; }
+        
+        .actions { margin-top: 20px; }
+        .btn { width: 100%; padding: 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 1em; font-weight: 600; background-color: #28a745; color: white; }
+        .btn:hover { background-color: #218838; }
+
+        /* NEW: Style for the Remove BG Button (Purple & Hover) */
+        .remove-bg-btn {
+            background-color: #8e44ad; /* Purple */
+            color: white;
+            padding: 5px 12px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 0.85em;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+        }
+        .remove-bg-btn:hover {
+            background-color: #6c3483; /* Darker Purple on Hover */
+        }
+
+        .preview-area { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 15px; width: 100%; }
+        
+        #preview-canvas {
+            width: 100%; max-width: 650px; background-color: white;
+            box-shadow: var(--shadow); border: 1px solid var(--border-color);
+            display: none; 
+        }
+        #placeholder-text {
+            display: flex; align-items: center; justify-content: center;
+            width: 100%; max-width: 650px; aspect-ratio: 8.27 / 11.69;
+            background-color: #fff; color: #aaa; font-size: 1.2em;
+            box-shadow: var(--shadow); border: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; align-items: center; }
+            .controls { width: 100%; max-width: 400px; position: static; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="output-canvas" style="display:none;"></canvas>
+
+    <div class="controls">
+        <h1>(30) Photos on A4 Sheet</h1>
+        <h1>WhatsApp: 0300-568-2345</h1>
+        <div class="control-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label style="margin-bottom: 0;">1. Upload Photo</label>
+                <!-- Class added for styling -->
+                <a href="https://www.remove.bg/" target="_blank" class="remove-bg-btn">Remove BG Website</a>
+            </div>
+            <input type="file" id="photo-upload" accept="image/png, image/jpeg, image/jpg">
+        </div>
+
+        <div class="control-group">
+            <label>2. Position & Size (Powerful Sliders)</label>
+            
+            <span class="sub-label">Zoom</span>
+            <div class="slider-group">
+                <input type="range" id="zoom-slider" class="slider" min="0.1" max="5" step="0.05" value="1">
+                <span id="zoom-value" class="slider-value">1.0x</span>
+            </div>
+
+            <span class="sub-label">Move Left / Right</span>
+            <div class="slider-group">
+                <!-- Percentage based range (-50% to +50%) -->
+                <input type="range" id="pan-x-slider" class="slider" min="-50" max="50" value="0">
+                <span id="pan-x-value" class="slider-value">0</span>
+            </div>
+
+            <span class="sub-label">Move Up / Down (Head Position)</span>
+            <div class="slider-group">
+                <!-- Percentage based range (-50% to +50%) -->
+                <input type="range" id="pan-y-slider" class="slider" min="-50" max="50" value="0">
+                <span id="pan-y-value" class="slider-value">0</span>
+            </div>
+            <div style="font-size: 0.8em; color: #666; margin-top:5px;">
+                <i>Tip: Move slider RIGHT to move photo DOWN.</i>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>3. Quality & Layout</label>
+            
+            <!-- NEW ADDITION START: Width and Height Inputs -->
+            <div class="grid-inputs" style="margin-bottom: 10px;">
+                <div class="input-wrapper">
+                    <label class="sub-label" style="margin-bottom: 2px;">W (in)</label>
+                    <input type="number" id="photo-width" value="1.38" step="0.01">
+                </div>
+                <div class="input-wrapper">
+                    <label class="sub-label" style="margin-bottom: 2px;">H (in)</label>
+                    <input type="number" id="photo-height" value="1.77" step="0.01">
+                </div>
+            </div>
+            <!-- NEW ADDITION END -->
+
+            <div class="grid-inputs" style="margin-bottom: 10px;">
+                <select id="rows-select">
+                    <option value="1" selected>1 Row</option>
+                    <option value="2">2 Rows</option>
+                    <option value="3">3 Rows</option>
+                    <option value="4">4 Rows</option>
+                    <option value="5">5 Rows</option>
+                    <option value="6">6 Rows</option>
+                </select>
+                <select id="cols-select">
+                    <option value="1">1 Col</option>
+                    <option value="2">2 Cols</option>
+                    <option value="3">3 Cols</option>
+                    <option value="4">4 Cols</option>
+                    <option value="5" selected>5 Cols</option>
+                </select>
+            </div>
+            
+             <span class="sub-label" style="margin-top:10px;">Spacing (Gap)</span>
+            <div class="slider-group">
+                <input type="range" id="gap-slider" class="slider" min="0" max="150" value="45">
+                <span id="gap-value" class="slider-value">45</span>
+            </div>
+             
+             <span class="sub-label" style="margin-top:10px;">Brightness</span>
+            <div class="slider-group">
+                <input type="range" id="brightness-slider" class="slider" min="0" max="200" value="100">
+                <span id="brightness-value" class="slider-value">100%</span>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button id="download-btn" class="btn">Download HD JPG</button>
+        </div>
+    </div>
+
+    <div class="preview-area">
+         <canvas id="preview-canvas"></canvas>
+         <div id="placeholder-text">Upload a photo to see preview</div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const photoUpload = document.getElementById('photo-upload');
+            const previewCanvas = document.getElementById('preview-canvas');
+            const previewCtx = previewCanvas.getContext('2d');
+            const outputCanvas = document.getElementById('output-canvas');
+            const outputCtx = outputCanvas.getContext('2d');
+            const placeholderText = document.getElementById('placeholder-text');
+            
+            const controls = {
+                rows: document.getElementById('rows-select'),
+                cols: document.getElementById('cols-select'),
+                width: document.getElementById('photo-width'),
+                height: document.getElementById('photo-height'),
+                gap: document.getElementById('gap-slider'),
+                brightness: document.getElementById('brightness-slider'),
+                zoom: document.getElementById('zoom-slider'),
+                panX: document.getElementById('pan-x-slider'),
+                panY: document.getElementById('pan-y-slider')
+            };
+
+            const displayIds = {
+                'brightness-slider': 'brightness-value',
+                'zoom-slider': 'zoom-value',
+                'pan-x-slider': 'pan-x-value',
+                'pan-y-slider': 'pan-y-value',
+                'gap-slider': 'gap-value'
+            };
+
+            let uploadedImage = new Image();
+            uploadedImage.crossOrigin = "Anonymous";
+            const PRINT_DPI = 300; 
+            const A4_WIDTH_IN = 8.27;
+            const A4_HEIGHT_IN = 11.69;
+            const MARGIN_TOP_IN = 0.5;
+
+            function updateDisplayValues() {
+                for (const [sliderId, displayId] of Object.entries(displayIds)) {
+                    const slider = document.getElementById(sliderId);
+                    const display = document.getElementById(displayId);
+                    if(!display) continue;
+                    
+                    if (sliderId.includes('zoom')) display.textContent = slider.value + 'x';
+                    else if (sliderId.includes('pan')) display.textContent = slider.value + '%';
+                    else if (sliderId.includes('gap')) display.textContent = slider.value + 'px';
+                    else display.textContent = slider.value + '%';
+                }
+            }
+
+            function drawOnCanvas() {
+                if (!uploadedImage.complete || uploadedImage.naturalWidth === 0) return;
+
+                updateDisplayValues();
+
+                outputCanvas.width = A4_WIDTH_IN * PRINT_DPI;
+                outputCanvas.height = A4_HEIGHT_IN * PRINT_DPI;
+                
+                outputCtx.fillStyle = '#FFFFFF';
+                outputCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+
+                const rows = parseInt(controls.rows.value, 10);
+                const cols = parseInt(controls.cols.value, 10);
+                const pWidthPx = parseFloat(controls.width.value) * PRINT_DPI;
+                const pHeightPx = parseFloat(controls.height.value) * PRINT_DPI;
+                
+                const gapPx = parseInt(controls.gap.value, 10);
+
+                const zoom = parseFloat(controls.zoom.value);
+                
+                // NEW LOGIC: Sliders are now percentages of the Image Size
+                const panX_Percent = parseInt(controls.panX.value, 10) / 100;
+                const panY_Percent = parseInt(controls.panY.value, 10) / 100;
+
+                const gridW = (cols * pWidthPx) + ((cols - 1) * gapPx);
+                const startX = (outputCanvas.width - gridW) / 2;
+                const startY = MARGIN_TOP_IN * PRINT_DPI;
+
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const frameX = startX + c * (pWidthPx + gapPx);
+                        const frameY = startY + r * (pHeightPx + gapPx);
+
+                        outputCtx.save();
+                        
+                        outputCtx.beginPath();
+                        outputCtx.rect(frameX, frameY, pWidthPx, pHeightPx);
+                        
+                        // --- ADDED: Border for Cutting (Visible on White BG) ---
+                        outputCtx.lineWidth = 3; // Thickness
+                        outputCtx.strokeStyle = '#cccccc'; // Light Gray Border
+                        outputCtx.stroke();
+                        // -------------------------------------------------------
+
+                        outputCtx.clip();
+
+                        outputCtx.filter = `brightness(${controls.brightness.value}%)`;
+
+                        // Aspect Ratio Logic
+                        const imgRatio = uploadedImage.width / uploadedImage.height;
+                        const frameRatio = pWidthPx / pHeightPx;
+                        let renderW, renderH;
+
+                        if (imgRatio > frameRatio) {
+                            renderH = pHeightPx;
+                            renderW = renderH * imgRatio;
+                        } else {
+                            renderW = pWidthPx;
+                            renderH = renderW / imgRatio;
+                        }
+
+                        renderW *= zoom;
+                        renderH *= zoom;
+
+                        // Calculate Shifts based on Rendered Size (Percentage Logic)
+                        const moveX = renderW * panX_Percent;
+                        const moveY = renderH * panY_Percent;
+
+                        let imgX = frameX + (pWidthPx - renderW) / 2 + moveX;
+                        let imgY = frameY + (pHeightPx - renderH) / 2 + moveY;
+
+                        outputCtx.drawImage(uploadedImage, imgX, imgY, renderW, renderH);
+                        outputCtx.restore();
+                    }
+                }
+
+                placeholderText.style.display = 'none';
+                previewCanvas.style.display = 'block';
+
+                let previewW = previewCanvas.clientWidth;
+                if (previewW === 0) previewW = previewCanvas.parentElement.clientWidth || 350;
+
+                // FIX: Only draw the area that contains photos to make them look closer/clearer
+                const contentHeightPx = startY + (rows * (pHeightPx + gapPx)) + (0.2 * PRINT_DPI);
+                previewCanvas.width = previewW;
+                previewCanvas.height = contentHeightPx * (previewW / outputCanvas.width);
+                
+                previewCtx.drawImage(
+                    outputCanvas, 
+                    0, 0, outputCanvas.width, contentHeightPx, 
+                    0, 0, previewCanvas.width, previewCanvas.height
+                );
+            }
+
+            photoUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        uploadedImage = new Image();
+                        uploadedImage.onload = () => {
+                            placeholderText.style.display = 'none';
+                            previewCanvas.style.display = 'block';
+                            // Reset sliders slightly for better UX on new upload
+                            drawOnCanvas();
+                        };
+                        uploadedImage.src = evt.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            Object.values(controls).forEach(input => {
+                if(input) input.addEventListener('input', drawOnCanvas);
+            });
+
+            document.getElementById('download-btn').addEventListener('click', () => {
+                if (!uploadedImage.complete || uploadedImage.naturalWidth === 0) {
+                    alert('Please upload a photo first!'); return;
+                }
+                const link = document.createElement('a');
+                link.download = 'Passport-Photos-HD.jpg';
+                link.href = outputCanvas.toDataURL('image/jpeg', 0.95);
+                link.click();
+            });
+        });
+    </script>
+</body>
+</html>
